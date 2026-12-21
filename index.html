@@ -78,7 +78,28 @@
     #hb-legend{left:12px;bottom:calc(var(--foot) + 12px)}
     #hb-detail{left:0;right:0;top:auto;bottom:0;width:auto;max-height:56%;border-radius:12px 12px 0 0;z-index:15}
     #hb-foot{height:42px;padding:0 8px}
-    #hb-src{left:8px;right:8px;bottom:calc(var(--foot) + 8px);max-height:72%;font-size:14.5px;padding:12px 14px 14px}
+    #hb-src{left:8px;right:8px;bottom:calc(var(--foot) + 8px);max-height:72%;font-size:16px;padding:12px 14px 14px}
+    /* mobile readability (phone feedback 21 Dec 2026) */
+    .hb-chips button{font-size:14.5px;padding:8px 13px;border-radius:17px}
+    .hb-btn{font-size:15px;min-width:38px;height:38px}
+    #hb-legend{min-width:240px;max-width:300px}
+    #hb-legend-h{font-size:15px;padding:11px 14px}
+    #hb-legend-b{font-size:15px}
+    .hb-row{margin:5px 0}
+    .hb-sw{width:13px;height:13px;flex-basis:13px}
+    .hb-row-n{font-size:13.5px}
+    .hb-note{font-size:13.5px;line-height:1.45}
+    #hb-detail{padding:16px 18px 18px}
+    #hb-detail h2{font-size:18px}
+    #hb-detail .hb-meta{font-size:13.5px}
+    .hb-badge{font-size:13px;padding:3px 9px}
+    #hb-close{width:34px;height:34px;font-size:24px}
+    .hb-step{font-size:14px}
+    .hb-step button{width:36px;height:32px;font-size:20px}
+    .hb-kv{grid-template-columns:92px 1fr;gap:7px 10px;font-size:15px;line-height:1.45}
+    #hb-tip{font-size:14px}
+    #hb-src .hb-src-lead{font-size:17px}
+    #hb-src h2{font-size:19px}
   }
 
 </style>
@@ -4518,7 +4539,7 @@ function baseL(nm,id,g){
   return new deck.PathLayer({...COORD,id,data:g.dd,_pathType:"open",getColor:s[1],getWidth:s[2],widthUnits:s[4]||"meters",widthMinPixels:s[3],capRounded:true,jointRounded:true});
 }
 const PL={
-  getPosition:d=>d.p,getText:d=>d.n,getSize:d=>d.k?12.5:11.5,
+  getPosition:d=>d.p,getText:d=>d.n,getSize:d=>narrow()?(d.k?17:14.5):(d.k?12.5:11.5),
   getColor:d=>d.k?[226,221,212,235]:[170,166,158,220],
   fontSettings:{sdf:true,fontSize:64,buffer:8},
   outlineColor:[18,18,24,235],
@@ -4545,6 +4566,11 @@ function prefetchVisibleMeta(){
   }
 }
 
+function dotMinPx(){
+  const z=VS?VS.zoom:4, c=mode==="council";
+  if(narrow()){ if(z<7) return c?3:2.4; if(z<11) return 3.6; if(z<14) return 4.6; return 5.4; }
+  if(z<8) return c?2.4:1.6; return z<13?2.6:3.2;
+}
 function refresh(){
   if(!deckgl)return;
   if(VS&&VS.zoom>=SIMPZ){for(const nm of BASE0)if(!BASE_CACHE.has("f_"+nm))wantBase("f_"+nm,"b/"+nm+".bin");}
@@ -4562,18 +4588,18 @@ function refresh(){
       data:VIEW_DATA.dd,
       getRadius:12,
       radiusUnits:"meters",
-      radiusMinPixels:mode==="council"?2.2:1.3,
+      radiusMinPixels:dotMinPx(),
       radiusMaxPixels:9,
       stroked:false,
-      pickable:true,
-      autoHighlight:true,
+      pickable:false,
+      autoHighlight:false,
       highlightColor:HL
     }));
   }
   if(PLACES.length){
     out.push(new deck.TextLayer({
       id:"places",data:placesAll?PLACES:PLACES_MAJOR,...PL,
-      fontFamily:"Inter",fontWeight:500,outlineWidth:5,characterSet:"auto",collisionGroup:"places"
+      fontFamily:"Inter",fontWeight:500,outlineWidth:narrow()?6:5,updateTriggers:{getSize:narrow()},characterSet:"auto",collisionGroup:"places"
     }));
   }
   deckgl.setProps({layers:out});
@@ -4621,11 +4647,63 @@ function stackAt(globalIdx){
   return out;
 }
 
-async function showVenue(globalIdx){
+const pickR=()=>narrow()?26:12;
+// pure-JS hit test: no GPU picking / ReadPixels, instant on touch and mouse
+function pickNear(x,y,R){
+  if(!VIEW_DATA||!deckgl||x==null||y==null)return [];
+  const vp=deckgl.getViewports()[0]; if(!vp)return [];
+  const a=vp.unproject([x-R,y+R]), b=vp.unproject([x+R,y-R]);
+  const minLon=Math.min(a[0],b[0]), maxLon=Math.max(a[0],b[0]), minLat=Math.min(a[1],b[1]), maxLat=Math.max(a[1],b[1]);
+  const pos=VEN.pos, orig=VIEW_DATA.orig, out=[];
+  for(let j=0;j<VIEW_DATA.n;j++){
+    const g=orig[j], lon=pos[2*g], lat=pos[2*g+1];
+    if(lon<minLon||lon>maxLon||lat<minLat||lat>maxLat)continue;
+    const q=vp.project([lon,lat]), d=Math.hypot(q[0]-x,q[1]-y);
+    if(d<=R)out.push({g,d,j});
+  }
+  out.sort((u,v)=>u.d-v.d||u.j-v.j);
+  return out.map(o=>o.g);
+}
+let LAST_DECK_TAP=0;
+function handleTap(x,y){
+  if(!VIEW_DATA||!deckgl)return;
+  LAST_DECK_TAP=performance.now();
+  const hits=pickNear(x,y,pickR());
+  if(!hits.length){showVenue(-1);return}
+  showVenue(hits[0],hits);
+}
+(function(){
+  const cv=document.getElementById("deck-canvas"); const pts=new Map();
+  cv.addEventListener("pointerdown",e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()})},{passive:true});
+  cv.addEventListener("pointercancel",e=>{pts.delete(e.pointerId)},{passive:true});
+  cv.addEventListener("pointerup",e=>{
+    const d=pts.get(e.pointerId); pts.delete(e.pointerId);
+    if(!d||pts.size>0)return;
+    if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>=10||performance.now()-d.t>700)return;
+    const rc=cv.getBoundingClientRect();
+    handleTap(e.clientX-rc.left, e.clientY-rc.top);
+  },{passive:true});
+})();
+function visibleInMode(k){
+  if(mode==="trading")return VEN.st[k]===0;
+  if(mode==="unconfirmed")return VEN.st[k]===1;
+  if(mode==="closed")return VEN.st[k]===2;
+  if(mode==="council")return VEN.cf[k]!==0;
+  return true;
+}
+async function showVenue(globalIdx,near){
   if(globalIdx==null||globalIdx<0){DET.style.display="none";DS=null;return}
-  const stack=stackAt(globalIdx);
+  let stack, nearTap=false;
+  if(near&&near.length){
+    // closest venue to the tap first, then co-located and neighbouring venues in distance order
+    stack=[]; const seen=new Set();
+    for(const g of near) for(const k of stackAt(g)) if(!seen.has(k)&&visibleInMode(k)){seen.add(k);stack.push(k)}
+    if(!stack.includes(globalIdx))stack.unshift(globalIdx);
+    const x0=VEN.pos[2*stack[0]], y0=VEN.pos[2*stack[1-1]];
+    nearTap=stack.some(k=>VEN.pos[2*k]!==VEN.pos[2*stack[0]]||VEN.pos[2*k+1]!==VEN.pos[2*stack[0]+1]);
+  }else stack=stackAt(globalIdx);
   const posInStack=Math.max(0,stack.indexOf(globalIdx));
-  DS={stack, idx:posInStack};
+  DS={stack, idx:posInStack, nearTap};
   const tid=VEN.tile[globalIdx];
   if(!META_CACHE.has(tid)){
     document.getElementById("hb-detail-b").innerHTML='<div class="hb-note" style="margin:0">Loading venue details&hellip;</div>';
@@ -4644,7 +4722,7 @@ function renderDetail(){
   const st=VEN.st[g], vc=VEN.vc[g], cf=VEN.cf[g];
   let h="";
   if(DS.stack.length>1){
-    h+='<div class="hb-step"><button data-d="-1" aria-label="Previous venue">&lsaquo;</button><span>'+(DS.idx+1)+' of '+DS.stack.length+' venues at this point</span><button data-d="1" aria-label="Next venue">&rsaquo;</button></div>';
+    h+='<div class="hb-step"><button data-d="-1" aria-label="Previous venue">&lsaquo;</button><span>'+(DS.idx+1)+' of '+DS.stack.length+' venues '+(DS.nearTap?'near this tap':'at this point')+'</span><button data-d="1" aria-label="Next venue">&rsaquo;</button></div>';
   }
   h+='<h2>'+esc(name)+'</h2>';
   const loc=[lga,state].filter(Boolean).join(" · ");
@@ -4713,7 +4791,7 @@ async function init(){
       canvas:"deck-canvas",width:"100%",height:"100%",
       views:new deck.MapView({repeat:false}),initialViewState:VS,
       controller:{doubleClickZoom:true,touchRotate:false,dragRotate:false},
-      layers:[],pickingRadius:narrow()?12:6,
+      layers:[],pickingRadius:narrow()?22:10,
       onViewStateChange:({viewState})=>{
         VS=viewState;
         const a=VS.zoom>=12.5;if(a!==placesAll)placesAll=a;
@@ -4728,10 +4806,7 @@ async function init(){
         else{s=vcLbl+" · "+stLbl+" · tap for details"; wantMeta(tid);}
         TIP.textContent=s; TIP.style.left=(info.x+14)+"px"; TIP.style.top=(info.y+14)+"px"; TIP.style.display="block";
       },
-      onClick:info=>{
-        if(!VIEW_DATA||!info.layer||!info.layer.id.startsWith("venues-")||info.index<0){showVenue(-1);return}
-        showVenue(VIEW_DATA.orig[info.index]);
-      },
+      
       getCursor:({isHovering,isDragging})=>isDragging?"grabbing":isHovering?"pointer":"grab"
     });
     const [vBuf, pBuf] = await Promise.all([
