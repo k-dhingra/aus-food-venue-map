@@ -7,9 +7,9 @@ An interactive map of **232,998** public-facing food and hospitality venues acro
 ## Snapshot summary (22 Dec 2026)
 
 - **Total venues:** 232,998 (supermarkets and grocery stores excluded)
-- **Likely trading:** 170,039
-- **Not confirmed:** 37,469
-- **Likely closed:** 25,490
+- **Likely trading:** 170,035
+- **Not confirmed:** 37,472
+- **Likely closed:** 25,491
 - **Council verified:** 10,849 across 17 local council registers (10,667 active, 182 closed)
 
 ## How it works
