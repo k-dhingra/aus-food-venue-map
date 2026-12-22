@@ -1,22 +1,22 @@
 # Food venues in Australia
 
-An interactive map of **233,647** public-facing food and hospitality venues across Australia's eight states and territories (snapshot: 22 December 2026).
+An interactive map of **232,998** public-facing food and hospitality venues across Australia's eight states and territories (snapshot: 22 December 2026).
 
 **Live map:** https://k-dhingra.github.io/aus-food-venue-map/
 
 ## Snapshot summary (22 Dec 2026)
 
-- **Total venues:** 233,647 (supermarkets and grocery stores excluded)
-- **Likely trading:** 170,466
-- **Not confirmed:** 37,597
-- **Likely closed:** 25,584
-- **Council verified:** 10,867 across 17 local council registers (10,682 active, 185 closed)
+- **Total venues:** 232,998 (supermarkets and grocery stores excluded)
+- **Likely trading:** 170,039
+- **Not confirmed:** 37,469
+- **Likely closed:** 25,490
+- **Council verified:** 10,849 across 17 local council registers (10,667 active, 182 closed)
 
 ## How it works
 
 Built with the same deck.gl dark vector basemap, typography (Sentient, Inter, Plex Mono), and binary gzipped tile architecture as [aus-household-map](https://github.com/k-dhingra/aus-household-map):
 
-- All 233,647 venue positions and status/class attributes load in a single compact gzipped binary (data/venues.bin) and render via WebGL at 60 FPS on desktop and mobile.
+- All 232,998 venue positions and status/class attributes load in a single compact gzipped binary (data/venues.bin) and render via WebGL at 60 FPS on desktop and mobile.
 - Venue metadata (name, address, LGA, council provenance, and data sources) is spatially bucketed into 256 small gzipped tiles (t/m/*.bin) fetched lazily on tap/hover or when zoomed in.
 - The Australian vector basemap (b/*.bin) loads simplified geometry first and upgrades to full resolution on zoom.
 
